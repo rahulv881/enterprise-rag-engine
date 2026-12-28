@@ -1,0 +1,10 @@
+CREATE SCHEMA IF NOT EXISTS rag;
+CREATE TABLE IF NOT EXISTS rag.documents (tenant_id text NOT NULL, document_id text NOT NULL, title text NOT NULL, source_uri text NOT NULL, PRIMARY KEY (tenant_id, document_id));
+CREATE TABLE IF NOT EXISTS rag.chunks (tenant_id text NOT NULL, chunk_id text NOT NULL, document_id text NOT NULL, body text NOT NULL, search_vector tsvector GENERATED ALWAYS AS (to_tsvector('english',body)) STORED, PRIMARY KEY (tenant_id,chunk_id), FOREIGN KEY (tenant_id,document_id) REFERENCES rag.documents(tenant_id,document_id));
+CREATE INDEX IF NOT EXISTS chunks_search_idx ON rag.chunks USING gin(search_vector);
+ALTER TABLE rag.documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rag.documents FORCE ROW LEVEL SECURITY;
+CREATE POLICY document_tenant ON rag.documents USING (tenant_id = current_setting('app.tenant_id',true)) WITH CHECK (tenant_id = current_setting('app.tenant_id',true));
+ALTER TABLE rag.chunks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rag.chunks FORCE ROW LEVEL SECURITY;
+CREATE POLICY chunk_tenant ON rag.chunks USING (tenant_id = current_setting('app.tenant_id',true)) WITH CHECK (tenant_id = current_setting('app.tenant_id',true));
