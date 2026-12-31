@@ -24,9 +24,9 @@ class FoundationTests(unittest.TestCase):
 
     def test_capabilities_truthful(self):
         body = CLIENT.get("/v1/capabilities").json()
-        self.assertEqual(body["stage"], "foundation")
+        self.assertEqual(body["stage"], "synthetic_mvp")
         self.assertFalse(body["external_dependencies_enabled"])
-        self.assertEqual(body["domain_execution_enabled"], False)
+        self.assertEqual(body["domain_execution_enabled"], True)
 
     def test_contract_validates_input(self):
         self.assertEqual(CLIENT.post("/v1/rag/query", json={}).status_code, 422)
@@ -34,8 +34,8 @@ class FoundationTests(unittest.TestCase):
 
     def test_domain_contract(self):
         response = CLIENT.post("/v1/rag/query", json=SAMPLE)
-        self.assertEqual(response.status_code, 501)
-        self.assertIn("not implemented", response.json()["detail"])
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(response.json()["status"], ("answered", "hypothesis"))
 
     def test_openapi_route(self):
         self.assertIn("/v1/rag/query", CLIENT.get("/openapi.json").json()["paths"])
