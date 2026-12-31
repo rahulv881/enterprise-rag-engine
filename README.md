@@ -28,6 +28,6 @@ Swagger: /docs. The synthetic contracts are visible in /openapi.json. No public 
 
 ## Verified scope and limitations
 
-No embeddings, pgvector, durable upload API, identity integration or generative answer model yet. Azure Bicep remains staged; no paid resources or live hosted endpoint claimed.
+Optional Postgres full-text retrieval uses restricted role and tenant-local RLS. No embeddings, pgvector, durable upload API, identity integration or generative answer model yet. Azure Bicep remains staged; no paid resources or live hosted endpoint claimed.
 
 Execute the versioned 12-case synthetic regression suite with `python -m unittest discover -s tests -v`. For loopback API load smoke, start Uvicorn in demo mode then run `python -m benchmarks.domain_load --requests 40 --concurrency 4`. Results exclude live model and database latency.
