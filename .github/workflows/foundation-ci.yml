@@ -1,7 +1,7 @@
 name: Foundation CI
 on:
   pull_request:
-    branches: [main]
+    branches: [main, day-1/foundation]
   push:
     branches: [main]
 permissions:
@@ -13,6 +13,14 @@ jobs:
   test-and-build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable-ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -24,7 +32,21 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
       - name: Lint
         run: python -m ruff check src tests benchmarks
+      - name: Prepare ephemeral database integration fixture
+        env:
+          PGPASSWORD: disposable-ci-only
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f migrations/001_initial.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f migrations/002_seed_synthetic.sql
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE portfolio_reader LOGIN PASSWORD 'disposable-reader-ci-only' NOSUPERUSER NOBYPASSRLS;
+          GRANT USAGE ON SCHEMA rag TO portfolio_reader;
+          GRANT SELECT ON rag.chunks TO portfolio_reader;
+          SQL
       - name: Unit and contract tests
+        env:
+          PORTFOLIO_TEST_DATABASE_URL: postgresql://portfolio_reader:disposable-reader-ci-only@localhost:5432/postgres
+          PORTFOLIO_TEST_ADMIN_URL: postgresql://postgres:disposable-ci-only@localhost:5432/postgres
         run: python -m unittest discover -s tests -v
       - name: Build image
         run: docker build -t portfolio-foundation:ci .
@@ -35,7 +57,10 @@ jobs:
           cid=$(docker run -d -p 127.0.0.1:8000:8000 portfolio-foundation:ci)
           trap 'docker rm -f "$cid" >/dev/null' EXIT
           for i in {1..20}; do
-            if curl --fail --silent http://127.0.0.1:8000/healthz; then exit 0; fi
+            if curl --fail --silent http://127.0.0.1:8000/healthz; then
+              python -m benchmarks.domain_load --requests 40 --concurrency 4
+              exit 0
+            fi
             sleep 1
           done
           docker logs "$cid"

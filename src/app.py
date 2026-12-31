@@ -1,11 +1,14 @@
-"""Day 1 foundation: no external service or secret access on import."""
+"""Synthetic MVP: no external service or secret access on import."""
+import os
 from uuid import UUID
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
+
+from src.mvp import retrieve
 from pydantic import BaseModel, ConfigDict, Field
 
 SERVICE = "enterprise-rag-engine"
-app = FastAPI(title="Enterprise RAG Engine", version="0.1.0", description="Portfolio foundation; synthetic data only.")
+app = FastAPI(title="Enterprise RAG Engine", version="0.2.0", description="Portfolio MVP; synthetic data only.")
 
 
 class RetrievalQuery(BaseModel):
@@ -24,13 +27,19 @@ def health() -> dict[str, str]:
 def capabilities() -> dict[str, str | bool]:
     return {
         "service": SERVICE,
-        "stage": "foundation",
-        "external_dependencies_enabled": False,
-        "domain_execution_enabled": False,
+        "stage": "synthetic_mvp",
+        "external_dependencies_enabled": os.getenv("RAG_BACKEND", "fixture") == "postgres",
+        "domain_execution_enabled": True,
     }
 
 
-@app.post("/v1/rag/query", status_code=501)
-def planned_endpoint(request: RetrievalQuery) -> None:
-    # The contract is testable; no agent or data access is enabled yet.
-    raise HTTPException(status_code=501, detail="Agent execution is not implemented in the foundation release.")
+@app.post("/v1/rag/query")
+def query(request: RetrievalQuery) -> dict:
+    # Always apply the same pre-retrieval injection and tenant checks.
+    result = retrieve(request.question, "tenant-a", request.top_k)
+    if result["status"] == "rejected":
+        return result
+    if os.getenv("RAG_BACKEND", "fixture") == "postgres":
+        from src.postgres_backend import retrieve_postgres
+        return retrieve_postgres(request.question, "tenant-a", request.top_k)
+    return result
